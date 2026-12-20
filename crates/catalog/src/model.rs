@@ -488,7 +488,7 @@ pub fn relative_wb_camera(format: &str, camera: &str) -> bool {
 
 /// This build's version: what a photo's [`Photo::preview_checked`] stamp is compared with. Every
 /// workspace crate shares one version, so it is the app's.
-pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const APP_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "-olympus.1");
 
 /// The [`Photo::preview_checked`] stamp for a `preview_only` decided by this build: its version
 /// when the photo is preview-only, empty otherwise.
