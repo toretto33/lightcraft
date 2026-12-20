@@ -20,13 +20,23 @@ pub(crate) fn decode(bytes: &[u8], mode: Mode) -> Result<RawImage> {
     // the white balance of these two is measured from the samples, so the probe decodes them too
     let estimate_wb = matches!(format, Some(RawFormat::Erf | RawFormat::Mef));
     let mut img = if mode == Mode::Full || estimate_wb {
-        let raw = craft_raw::decode(bytes)?;
-        let metadata = metadata(bytes, raw.format, &raw.camera, raw.info().developed_size());
-        image(raw, metadata)
+        match craft_raw::decode(bytes) {
+            Ok(raw) => {
+                let metadata = metadata(bytes, raw.format, &raw.camera, raw.info().developed_size());
+                image(raw, metadata)
+            }
+            Err(crate::RawError::Unsupported(_)) if format == Some(RawFormat::Orf) => crate::orf_compressed::decode(bytes, Mode::Full)?,
+            Err(e) => return Err(e),
+        }
     } else {
-        let info = craft_raw::probe_info(bytes)?;
-        let metadata = metadata(bytes, info.format, &info.camera, info.developed_size());
-        header_image(info, metadata)
+        match craft_raw::probe_info(bytes) {
+            Ok(info) => {
+                let metadata = metadata(bytes, info.format, &info.camera, info.developed_size());
+                header_image(info, metadata)
+            }
+            Err(crate::RawError::Unsupported(_)) if format == Some(RawFormat::Orf) => crate::orf_compressed::decode(bytes, Mode::Header)?,
+            Err(e) => return Err(e),
+        }
     };
     if estimate_wb && img.wb_multipliers.is_none() {
         img.wb_multipliers = estimated_wb(bytes, &img);
@@ -66,7 +76,7 @@ fn finish(img: &mut RawImage) {
 
 /// The file's Exif as [`Metadata`], with `size` (the developed size) as its width and height. A CRW has no Exif:
 /// its make, model and capture time come from its own records.
-fn metadata(bytes: &[u8], format: RawFormat, camera: &craft_raw::Camera, size: (usize, usize)) -> Metadata {
+pub(crate) fn metadata(bytes: &[u8], format: RawFormat, camera: &craft_raw::Camera, size: (usize, usize)) -> Metadata {
     let mut m = if format == RawFormat::Crw {
         Metadata {
             make: camera.make.clone(),

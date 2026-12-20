@@ -43,6 +43,7 @@ pub mod kelvin_builtin;
 pub mod kelvin_presets;
 pub use craft_raw::lens_metadata;
 pub mod opcodes;
+mod orf_compressed;
 pub mod profile;
 mod saturation;
 pub mod semantic;
